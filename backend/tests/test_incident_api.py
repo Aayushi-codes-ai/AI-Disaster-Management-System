@@ -288,7 +288,7 @@ def test_cors_preflight():
     response = client.options(
         "/api/incidents",
         headers={
-            "Origin": "http://localhost:3000",
+            "Origin": "http://localhost:5173",
             "Access-Control-Request-Method": "POST",
         },
     )
@@ -296,7 +296,7 @@ def test_cors_preflight():
     assert response.status_code == 200
     assert (
         response.headers.get("access-control-allow-origin")
-        == "http://localhost:3000"
+        == "http://localhost:5173"
     )
 
 
