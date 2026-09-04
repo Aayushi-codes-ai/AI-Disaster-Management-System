@@ -21,4 +21,8 @@ async function apiRequest(path, options = {}) {
   return response.json()
 }
 
-export { API_BASE_URL, apiRequest }
+async function getIncidents() {
+  return apiRequest("/api/incidents")
+}
+
+export { API_BASE_URL, apiRequest, getIncidents }
