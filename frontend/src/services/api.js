@@ -25,4 +25,31 @@ async function getIncidents() {
   return apiRequest("/api/incidents")
 }
 
-export { API_BASE_URL, apiRequest, getIncidents }
+async function createIncident(incidentData) {
+  return apiRequest("/api/incidents", {
+    method: "POST",
+    body: JSON.stringify(incidentData),
+  })
+}
+
+async function updateIncident(incidentId, incidentData) {
+  return apiRequest(`/api/incidents/${incidentId}`, {
+    method: "PATCH",
+    body: JSON.stringify(incidentData),
+  })
+}
+
+async function deleteIncident(incidentId) {
+  return apiRequest(`/api/incidents/${incidentId}`, {
+    method: "DELETE",
+  })
+}
+
+export {
+  API_BASE_URL,
+  apiRequest,
+  getIncidents,
+  createIncident,
+  updateIncident,
+  deleteIncident,
+}

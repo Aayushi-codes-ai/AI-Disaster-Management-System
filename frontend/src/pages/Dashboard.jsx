@@ -1,22 +1,22 @@
 import { useEffect, useMemo, useState } from "react"
 
 import IncidentCard from "../components/IncidentCard"
+import IncidentFormModal from "../components/IncidentFormModal"
 import SectionHeader from "../components/SectionHeader"
 import SummaryCard from "../components/SummaryCard"
-import { getIncidents } from "../services/api"
+import {
+  createIncident,
+  deleteIncident,
+  getIncidents,
+  updateIncident,
+} from "../services/api"
 import {
   formatIncidentDate,
   formatIncidentType,
   formatStatus,
 } from "../utils/incident"
 
-function Dashboard() {
-  const [incidents, setIncidents] = useState([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState("")
-  const [selectedIncident, setSelectedIncident] = useState(null)
-
- async function fetchIncidents() {
+async function fetchIncidents() {
   try {
     const data = await getIncidents()
 
@@ -36,42 +36,21 @@ function Dashboard() {
   }
 }
 
-async function loadIncidents() {
-  setLoading(true)
-  setError("")
+function Dashboard() {
+  const [incidents, setIncidents] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState("")
+  const [selectedIncident, setSelectedIncident] = useState(null)
 
-  const result = await fetchIncidents()
+  const [modalMode, setModalMode] = useState(null)
+  const [submitting, setSubmitting] = useState(false)
+  const [mutationError, setMutationError] = useState("")
 
-  setIncidents(result.data)
-  setError(result.error)
-  setLoading(false)
+  async function loadIncidents() {
+    setLoading(true)
+    setError("")
 
-  if (result.error) {
-    setSelectedIncident(null)
-    return
-  }
-
-  setSelectedIncident((currentSelection) => {
-    if (!currentSelection) {
-      return null
-    }
-
-    return (
-      result.data.find((incident) => incident.id === currentSelection.id) ||
-      null
-    )
-  })
-}
-
-useEffect(() => {
-  let cancelled = false
-
-  async function initializeIncidents() {
     const result = await fetchIncidents()
-
-    if (cancelled) {
-      return
-    }
 
     setIncidents(result.data)
     setError(result.error)
@@ -95,26 +74,187 @@ useEffect(() => {
     })
   }
 
-  initializeIncidents()
+  useEffect(() => {
+    let cancelled = false
 
-  return () => {
-    cancelled = true
-  }
-}, [])
+    async function initializeIncidents() {
+      const result = await fetchIncidents()
+
+      if (cancelled) {
+        return
+      }
+
+      setIncidents(result.data)
+      setError(result.error)
+      setLoading(false)
+
+      if (result.error) {
+        setSelectedIncident(null)
+        return
+      }
+
+      setSelectedIncident((currentSelection) => {
+        if (!currentSelection) {
+          return null
+        }
+
+        return (
+          result.data.find(
+            (incident) => incident.id === currentSelection.id,
+          ) || null
+        )
+      })
+    }
+
+    initializeIncidents()
+
+    return () => {
+      cancelled = true
+    }
+  }, [])
 
   const summary = useMemo(() => {
     return {
       total: incidents.length,
-      active: incidents.filter((incident) => incident.status === "ACTIVE")
-        .length,
+      active: incidents.filter(
+        (incident) => incident.status === "ACTIVE",
+      ).length,
       highSeverity: incidents.filter(
         (incident) =>
-          incident.severity === "HIGH" || incident.severity === "CRITICAL",
+          incident.severity === "HIGH" ||
+          incident.severity === "CRITICAL",
       ).length,
-      resolved: incidents.filter((incident) => incident.status === "RESOLVED")
-        .length,
+      resolved: incidents.filter(
+        (incident) => incident.status === "RESOLVED",
+      ).length,
     }
   }, [incidents])
+
+  function openCreateModal() {
+    setMutationError("")
+    setModalMode("create")
+  }
+
+  function openEditModal() {
+    if (!selectedIncident) {
+      return
+    }
+
+    setMutationError("")
+    setModalMode("edit")
+  }
+
+  function closeModal() {
+    if (submitting) {
+      return
+    }
+
+    setMutationError("")
+    setModalMode(null)
+  }
+
+  async function handleCreateIncident(payload) {
+  setSubmitting(true)
+  setMutationError("")
+
+  try {
+    const createdIncident = await createIncident(payload)
+
+    const result = await fetchIncidents()
+
+    if (result.error) {
+      setIncidents((currentIncidents) => [
+        createdIncident,
+        ...currentIncidents,
+      ])
+    } else {
+      setIncidents(result.data)
+    }
+
+    setSelectedIncident(createdIncident)
+    setModalMode(null)
+  } catch {
+    setMutationError(
+      "Unable to create the incident. Please try again.",
+    )
+  } finally {
+    setSubmitting(false)
+  }
+}
+
+  async function handleUpdateIncident(payload) {
+    if (!selectedIncident) {
+      return
+    }
+
+    setSubmitting(true)
+    setMutationError("")
+
+    try {
+      const updatedIncident = await updateIncident(
+        selectedIncident.id,
+        payload,
+      )
+
+      const result = await fetchIncidents()
+
+      if (result.error) {
+        setIncidents((currentIncidents) =>
+          currentIncidents.map((incident) =>
+            incident.id === updatedIncident.id
+              ? updatedIncident
+              : incident,
+          ),
+        )
+      } else {
+        setIncidents(result.data)
+      }
+
+      setSelectedIncident(updatedIncident)
+      setModalMode(null)
+    } catch {
+      setMutationError(
+        "Unable to update the incident. Please try again.",
+      )
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  async function handleDeleteIncident() {
+    if (!selectedIncident) {
+      return
+    }
+
+    const confirmed = window.confirm(
+      `Delete "${selectedIncident.title || "this incident"}"? This action cannot be undone.`,
+    )
+
+    if (!confirmed) {
+      return
+    }
+
+    setSubmitting(true)
+    setMutationError("")
+
+    try {
+      await deleteIncident(selectedIncident.id)
+
+      setIncidents((currentIncidents) =>
+        currentIncidents.filter(
+          (incident) => incident.id !== selectedIncident.id,
+        ),
+      )
+
+      setSelectedIncident(null)
+    } catch {
+      setMutationError(
+        "Unable to delete the incident. Please try again.",
+      )
+    } finally {
+      setSubmitting(false)
+    }
+  }
 
   return (
     <main className="dashboard">
@@ -123,12 +263,16 @@ useEffect(() => {
           <p className="page-eyebrow">CONTROL CENTER</p>
           <h2>Disaster Operations Dashboard</h2>
           <p>
-            Monitor reported incidents and coordinate response activity from a
-            centralized workspace.
+            Monitor reported incidents and coordinate response activity
+            from a centralized workspace.
           </p>
         </div>
 
-        <button type="button" className="primary-button">
+        <button
+          type="button"
+          className="primary-button"
+          onClick={openCreateModal}
+        >
           + Create Incident
         </button>
       </section>
@@ -166,7 +310,10 @@ useEffect(() => {
         </div>
       </section>
 
-      <section className="dashboard-section" aria-labelledby="incidents-heading">
+      <section
+        className="dashboard-section"
+        aria-labelledby="incidents-heading"
+      >
         <SectionHeader
           title="Incidents"
           description={
@@ -189,7 +336,11 @@ useEffect(() => {
         />
 
         {loading && (
-          <div className="incident-state" role="status" aria-live="polite">
+          <div
+            className="incident-state"
+            role="status"
+            aria-live="polite"
+          >
             <div className="loading-spinner" aria-hidden="true" />
             <h3>Loading incidents…</h3>
             <p>Retrieving the latest incident records.</p>
@@ -225,8 +376,8 @@ useEffect(() => {
             <h3>No incidents reported yet.</h3>
 
             <p>
-              Incident records from the FastAPI service will appear here when
-              they are available.
+              Create the first incident to begin tracking disaster
+              response activity.
             </p>
           </div>
         )}
@@ -245,7 +396,10 @@ useEffect(() => {
         )}
       </section>
 
-      <section className="dashboard-section" aria-labelledby="details-heading">
+      <section
+        className="dashboard-section"
+        aria-labelledby="details-heading"
+      >
         <SectionHeader
           title="Incident Details"
           description={
@@ -260,7 +414,9 @@ useEffect(() => {
             <div className="details-heading">
               <div>
                 <p className="incident-type">
-                  {formatIncidentType(selectedIncident.incident_type)}
+                  {formatIncidentType(
+                    selectedIncident.incident_type,
+                  )}
                 </p>
 
                 <h3>
@@ -312,23 +468,75 @@ useEffect(() => {
 
               <div className="detail-item">
                 <span>Reported</span>
-                <p>{formatIncidentDate(selectedIncident.created_at)}</p>
+                <p>
+                  {formatIncidentDate(
+                    selectedIncident.created_at,
+                  )}
+                </p>
               </div>
 
               <div className="detail-item">
                 <span>Last Updated</span>
-                <p>{formatIncidentDate(selectedIncident.updated_at)}</p>
+                <p>
+                  {formatIncidentDate(
+                    selectedIncident.updated_at,
+                  )}
+                </p>
               </div>
+            </div>
+
+            {mutationError && (
+              <div className="details-error" role="alert">
+                {mutationError}
+              </div>
+            )}
+
+            <div className="details-actions">
+              <button
+                type="button"
+                className="secondary-button"
+                onClick={openEditModal}
+                disabled={submitting}
+              >
+                Edit Incident
+              </button>
+
+              <button
+                type="button"
+                className="danger-button"
+                onClick={handleDeleteIncident}
+                disabled={submitting}
+              >
+                {submitting ? "Deleting…" : "Delete Incident"}
+              </button>
             </div>
           </article>
         ) : (
           <div className="details-placeholder">
             <p>
-              Select an incident from the list to view its details.
+              Select an incident from the list to view details and
+              response actions.
             </p>
           </div>
         )}
       </section>
+
+      {modalMode && (
+        <IncidentFormModal
+          mode={modalMode}
+          incident={
+            modalMode === "edit" ? selectedIncident : null
+          }
+          submitting={submitting}
+          error={mutationError}
+          onClose={closeModal}
+          onSubmit={
+            modalMode === "create"
+              ? handleCreateIncident
+              : handleUpdateIncident
+          }
+        />
+      )}
     </main>
   )
 }
