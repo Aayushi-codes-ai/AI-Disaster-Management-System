@@ -2,18 +2,19 @@ import pytest
 from pydantic import BaseModel
 
 from app.agents.llm.provider import LLMProvider
-from app.agents.weather import WeatherAgent
 from app.agents.route import RouteAgent
-from app.services.weather_service import MockWeatherService
-from app.services.route_service import MockRouteService
+from app.agents.weather import WeatherAgent
+from app.db.models.incident import IncidentSeverity, IncidentStatus, IncidentType
 from app.schemas.agent_schemas import (
+    AgentPriority,
+    AgentStatus,
     IncidentContext,
     IncidentLocation,
-    WeatherAgentResult,
     RouteAgentResult,
-    AgentExecutionStatus,
+    WeatherAgentResult,
 )
-from app.db.models.incident import IncidentSeverity, IncidentStatus, IncidentType
+from app.services.route_service import MockRouteService
+from app.services.weather_service import MockWeatherService
 
 
 class DummyLLMProvider(LLMProvider):
@@ -29,28 +30,20 @@ class DummyLLMProvider(LLMProvider):
             return WeatherAgentResult(
                 agent="weather",
                 incident_id=101,
-                priority="HIGH",
-                status=AgentExecutionStatus.SUCCESS,
-                summary="Heavy rainfall expected with high flood risk.",
-                actionable_recommendations=[
-                    "Deploy flood barriers",
-                    "Monitor water levels",
-                ],
-                required_equipment=["Rain gear", "High-capacity pumps"],
+                priority=AgentPriority.HIGH,
+                status=AgentStatus.SUCCESS,
+                recommendation="Deploy flood barriers and monitor coastal water levels continuously.",
+                required_resources=["Rain gear", "High-capacity pumps"],
                 confidence=0.9,
             )
         elif response_schema == RouteAgentResult:
             return RouteAgentResult(
                 agent="route",
                 incident_id=101,
-                priority="HIGH",
-                status=AgentExecutionStatus.SUCCESS,
-                summary="Primary route blocked by river overflow.",
-                actionable_recommendations=[
-                    "Take Highway 12 detour",
-                    "Clear underpass debris",
-                ],
-                required_equipment=["Heavy clearance machinery", "Road closure signs"],
+                priority=AgentPriority.HIGH,
+                status=AgentStatus.SUCCESS,
+                recommendation="Take Highway 12 detour and clear underpass debris immediately.",
+                required_resources=["Heavy clearance machinery", "Road closure signs"],
                 confidence=0.85,
             )
         raise ValueError(f"Unsupported schema: {response_schema}")
