@@ -112,3 +112,14 @@ class MedicalAgentResult(AgentResult):
     """
 
     agent: Literal["medical"] = "medical"
+
+class WeatherAgentResult(AgentResult):
+    """Structured result specifically for the Weather Agent."""
+
+    agent: Literal["weather"] = "weather"
+
+
+class RouteAgentResult(AgentResult):
+    """Structured result specifically for the Route Agent."""
+
+    agent: Literal["route"] = "route"
