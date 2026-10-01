@@ -29,18 +29,18 @@ class DummyLLMProvider(LLMProvider):
                 agent="weather",
                 incident_id=101,
                 priority="HIGH",
-                summary="Heavy rainfall expected. High flood risk.",
-                actionable_recommendations=["Deploy flood barriers", "Monitor water levels"],
-                required_equipment=["Rain gear", "High-capacity pumps"],
+                status="Heavy rainfall expected with high flood risk.",
+                recommendation="Deploy flood barriers and monitor water levels.",
+                confidence=0.9,
             )
         elif response_schema == RouteAgentResult:
             return RouteAgentResult(
                 agent="route",
                 incident_id=101,
                 priority="HIGH",
-                summary="Primary route blocked by river overflow.",
-                actionable_recommendations=["Take Highway 12 detour", "Clear underpass debris"],
-                required_equipment=["Heavy clearance machinery", "Road closures signs"],
+                status="Primary route blocked by river overflow.",
+                recommendation="Take Highway 12 detour and clear underpass debris.",
+                confidence=0.85,
             )
         raise ValueError(f"Unsupported schema: {response_schema}")
 
