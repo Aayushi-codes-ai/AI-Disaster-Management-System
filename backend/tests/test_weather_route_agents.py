@@ -11,6 +11,7 @@ from app.schemas.agent_schemas import (
     IncidentLocation,
     WeatherAgentResult,
     RouteAgentResult,
+    AgentExecutionStatus,
 )
 from app.db.models.incident import IncidentSeverity, IncidentStatus, IncidentType
 
@@ -29,8 +30,13 @@ class DummyLLMProvider(LLMProvider):
                 agent="weather",
                 incident_id=101,
                 priority="HIGH",
-                status="Heavy rainfall expected with high flood risk.",
-                recommendation="Deploy flood barriers and monitor water levels.",
+                status=AgentExecutionStatus.SUCCESS,
+                summary="Heavy rainfall expected with high flood risk.",
+                actionable_recommendations=[
+                    "Deploy flood barriers",
+                    "Monitor water levels",
+                ],
+                required_equipment=["Rain gear", "High-capacity pumps"],
                 confidence=0.9,
             )
         elif response_schema == RouteAgentResult:
@@ -38,8 +44,13 @@ class DummyLLMProvider(LLMProvider):
                 agent="route",
                 incident_id=101,
                 priority="HIGH",
-                status="Primary route blocked by river overflow.",
-                recommendation="Take Highway 12 detour and clear underpass debris.",
+                status=AgentExecutionStatus.SUCCESS,
+                summary="Primary route blocked by river overflow.",
+                actionable_recommendations=[
+                    "Take Highway 12 detour",
+                    "Clear underpass debris",
+                ],
+                required_equipment=["Heavy clearance machinery", "Road closure signs"],
                 confidence=0.85,
             )
         raise ValueError(f"Unsupported schema: {response_schema}")
