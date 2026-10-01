@@ -5,6 +5,7 @@ backend/.venv/
 .env
 backend/.env
 frontend/.env
+.phase3env/
 
 # Node / Frontend
 frontend/node_modules/
