@@ -1,11 +1,48 @@
 import pytest
-from app.agents.llm.provider import MockLLMProvider
+from pydantic import BaseModel
+
+from app.agents.llm.provider import LLMProvider
 from app.agents.weather import WeatherAgent
 from app.agents.route import RouteAgent
 from app.services.weather_service import MockWeatherService
 from app.services.route_service import MockRouteService
-from app.schemas.agent_schemas import IncidentContext, IncidentLocation
+from app.schemas.agent_schemas import (
+    IncidentContext,
+    IncidentLocation,
+    WeatherAgentResult,
+    RouteAgentResult,
+)
 from app.db.models.incident import IncidentSeverity, IncidentStatus, IncidentType
+
+
+class DummyLLMProvider(LLMProvider):
+    """Mock LLM provider satisfying the LLMProvider abstract interface."""
+
+    def generate(
+        self,
+        system_prompt: str,
+        user_prompt: str,
+        response_schema: type[BaseModel],
+    ) -> BaseModel:
+        if response_schema == WeatherAgentResult:
+            return WeatherAgentResult(
+                agent="weather",
+                incident_id=101,
+                priority="HIGH",
+                summary="Heavy rainfall expected. High flood risk.",
+                actionable_recommendations=["Deploy flood barriers", "Monitor water levels"],
+                required_equipment=["Rain gear", "High-capacity pumps"],
+            )
+        elif response_schema == RouteAgentResult:
+            return RouteAgentResult(
+                agent="route",
+                incident_id=101,
+                priority="HIGH",
+                summary="Primary route blocked by river overflow.",
+                actionable_recommendations=["Take Highway 12 detour", "Clear underpass debris"],
+                required_equipment=["Heavy clearance machinery", "Road closures signs"],
+            )
+        raise ValueError(f"Unsupported schema: {response_schema}")
 
 
 @pytest.fixture
@@ -41,7 +78,7 @@ def test_route_service_deterministic():
 
 
 def test_weather_agent_execution(sample_incident_context):
-    provider = MockLLMProvider()
+    provider = DummyLLMProvider()
     agent = WeatherAgent(llm_provider=provider)
     result = agent.run(sample_incident_context)
 
@@ -51,7 +88,7 @@ def test_weather_agent_execution(sample_incident_context):
 
 
 def test_route_agent_execution(sample_incident_context):
-    provider = MockLLMProvider()
+    provider = DummyLLMProvider()
     agent = RouteAgent(llm_provider=provider)
     result = agent.run(sample_incident_context)
 
