@@ -5,6 +5,7 @@ import IncidentFormModal from "../components/IncidentFormModal"
 import SectionHeader from "../components/SectionHeader"
 import SummaryCard from "../components/SummaryCard"
 import {
+  analyzeIncident,
   createIncident,
   deleteIncident,
   getIncidents,
@@ -36,7 +37,7 @@ async function fetchIncidents() {
   }
 }
 
-function Dashboard() {
+export default function Dashboard() {
   const [incidents, setIncidents] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
@@ -45,6 +46,11 @@ function Dashboard() {
   const [modalMode, setModalMode] = useState(null)
   const [submitting, setSubmitting] = useState(false)
   const [mutationError, setMutationError] = useState("")
+
+  // AI analysis state
+  const [analysis, setAnalysis] = useState(null)
+  const [analyzing, setAnalyzing] = useState(false)
+  const [analysisError, setAnalysisError] = useState("")
 
   async function loadIncidents() {
     setLoading(true)
@@ -154,33 +160,33 @@ function Dashboard() {
   }
 
   async function handleCreateIncident(payload) {
-  setSubmitting(true)
-  setMutationError("")
+    setSubmitting(true)
+    setMutationError("")
 
-  try {
-    const createdIncident = await createIncident(payload)
+    try {
+      const createdIncident = await createIncident(payload)
 
-    const result = await fetchIncidents()
+      const result = await fetchIncidents()
 
-    if (result.error) {
-      setIncidents((currentIncidents) => [
-        createdIncident,
-        ...currentIncidents,
-      ])
-    } else {
-      setIncidents(result.data)
+      if (result.error) {
+        setIncidents((currentIncidents) => [
+          createdIncident,
+          ...currentIncidents,
+        ])
+      } else {
+        setIncidents(result.data)
+      }
+
+      setSelectedIncident(createdIncident)
+      setModalMode(null)
+    } catch {
+      setMutationError(
+        "Unable to create the incident. Please try again.",
+      )
+    } finally {
+      setSubmitting(false)
     }
-
-    setSelectedIncident(createdIncident)
-    setModalMode(null)
-  } catch {
-    setMutationError(
-      "Unable to create the incident. Please try again.",
-    )
-  } finally {
-    setSubmitting(false)
   }
-}
 
   async function handleUpdateIncident(payload) {
     if (!selectedIncident) {
@@ -227,8 +233,10 @@ function Dashboard() {
     }
 
     const confirmed = window.confirm(
-      `Delete "${selectedIncident.title || "this incident"}"? This action cannot be undone.`,
-    )
+  'Delete "' +
+    (selectedIncident.title || "this incident") +
+    '"? This action cannot be undone.',
+)
 
     if (!confirmed) {
       return
@@ -247,12 +255,35 @@ function Dashboard() {
       )
 
       setSelectedIncident(null)
+      setAnalysis(null)
+      setAnalysisError("")
     } catch {
       setMutationError(
         "Unable to delete the incident. Please try again.",
       )
     } finally {
       setSubmitting(false)
+    }
+  }
+
+  async function handleAnalyzeIncident() {
+    if (!selectedIncident) {
+      return
+    }
+
+    setAnalyzing(true)
+    setAnalysisError("")
+    setAnalysis(null)
+
+    try {
+      const result = await analyzeIncident(selectedIncident.id)
+      setAnalysis(result.analysis)
+    } catch {
+      setAnalysisError(
+        "Unable to analyze the incident. Please try again.",
+      )
+    } finally {
+      setAnalyzing(false)
     }
   }
 
@@ -277,7 +308,10 @@ function Dashboard() {
         </button>
       </section>
 
-      <section className="summary-section" aria-labelledby="summary-heading">
+      <section
+        className="summary-section"
+        aria-labelledby="summary-heading"
+      >
         <SectionHeader
           title="Incident Summary"
           description="Current statistics calculated from reported incidents."
@@ -317,12 +351,13 @@ function Dashboard() {
         <SectionHeader
           title="Incidents"
           description={
-            loading
-              ? "Retrieving incidents from the operations API."
-              : `${incidents.length} incident${
-                  incidents.length === 1 ? "" : "s"
-                } available.`
-          }
+  loading
+    ? "Retrieving incidents from the operations API."
+    : incidents.length +
+      " incident" +
+      (incidents.length === 1 ? "" : "s") +
+      " available."
+}
           action={
             <button
               type="button"
@@ -330,7 +365,7 @@ function Dashboard() {
               onClick={loadIncidents}
               disabled={loading}
             >
-              {loading ? "Loading…" : "Refresh"}
+             {loading ? "Loading..." : "Refresh"}
             </button>
           }
         />
@@ -389,7 +424,11 @@ function Dashboard() {
                 key={incident.id}
                 incident={incident}
                 isSelected={selectedIncident?.id === incident.id}
-                onSelect={setSelectedIncident}
+                onSelect={(incident) => {
+                  setSelectedIncident(incident)
+                  setAnalysis(null)
+                  setAnalysisError("")
+                }}
               />
             ))}
           </div>
@@ -426,13 +465,19 @@ function Dashboard() {
 
               <div className="details-badges">
                 <span
-                  className={`severity-badge severity-${selectedIncident.severity || "unknown"}`}
+                  className={
+                "severity-badge severity-" +
+                (selectedIncident.severity || "unknown")
+            }
                 >
                   {selectedIncident.severity || "UNKNOWN"}
                 </span>
 
                 <span
-                  className={`status-badge status-${selectedIncident.status || "unknown"}`}
+                  className={
+  "status-badge status-" +
+  (selectedIncident.status || "unknown")
+}
                 >
                   {formatStatus(selectedIncident.status)}
                 </span>
@@ -458,12 +503,12 @@ function Dashboard() {
 
               <div className="detail-item">
                 <span>Coordinates</span>
-                <p>
-                  {selectedIncident.latitude != null &&
-                  selectedIncident.longitude != null
-                    ? `${selectedIncident.latitude}, ${selectedIncident.longitude}`
-                    : "Coordinates unavailable"}
-                </p>
+              <p>
+  {selectedIncident.latitude !== null &&
+  selectedIncident.longitude !== null
+    ? selectedIncident.latitude + ", " + selectedIncident.longitude
+    : "Not provided"}
+</p>
               </div>
 
               <div className="detail-item">
@@ -494,9 +539,20 @@ function Dashboard() {
             <div className="details-actions">
               <button
                 type="button"
+                className="primary-button"
+                onClick={handleAnalyzeIncident}
+                disabled={analyzing || submitting}
+              >
+                {analyzing
+                  ? "Analyzing with AI…"
+                  : "Analyze with AI"}
+              </button>
+
+              <button
+                type="button"
                 className="secondary-button"
                 onClick={openEditModal}
-                disabled={submitting}
+                disabled={analyzing || submitting}
               >
                 Edit Incident
               </button>
@@ -505,11 +561,101 @@ function Dashboard() {
                 type="button"
                 className="danger-button"
                 onClick={handleDeleteIncident}
-                disabled={submitting}
+                disabled={analyzing || submitting}
               >
                 {submitting ? "Deleting…" : "Delete Incident"}
               </button>
             </div>
+
+            {analysisError && (
+              <div className="details-error" role="alert">
+                {analysisError}
+              </div>
+            )}
+
+            {analysis && (
+              <div className="ai-analysis">
+                <div className="ai-analysis-header">
+                  <div>
+                    <p className="incident-type">
+                      AI RESPONSE ANALYSIS
+                    </p>
+                    <h3>Gemini Multi-Agent Analysis</h3>
+                  </div>
+
+                  <span
+                    className={
+  "status-badge status-" +
+  (analysis.coordinator?.status || "unknown")
+}
+                  >
+                    {analysis.coordinator?.status || "UNKNOWN"}
+                  </span>
+                </div>
+
+                <div className="details-grid">
+                  <div className="detail-item">
+                    <span>Priority</span>
+                    <p>
+                      {analysis.coordinator?.priority ||
+                        "UNKNOWN"}
+                    </p>
+                  </div>
+
+                  <div className="detail-item">
+                    <span>Agents Selected</span>
+                    <p>
+                      {analysis.coordinator?.required_agents?.join(
+                        ", ",
+                      ) || "None"}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="ai-agent-results">
+                  {analysis.agent_results?.map((agent) => (
+                    <div
+                      className="ai-agent-result"
+                      key={agent.agent + "-" + agent.incident_id}
+                    >
+                      <div className="ai-agent-result-header">
+                        <h4>
+                          {agent.agent.toUpperCase()} AGENT
+                        </h4>
+
+                        <span
+                          className={
+  "status-badge status-" +
+  (agent.status || "unknown")
+}
+                        >
+                          {agent.status}
+                        </span>
+                      </div>
+
+                      <p>{agent.recommendation}</p>
+
+                      <div className="ai-agent-meta">
+                        <span>
+                          Confidence:{" "}
+                          {Math.round(
+                            (agent.confidence || 0) * 100,
+                          )}
+                          %
+                        </span>
+
+                        <span>
+                          Resources:{" "}
+                          {agent.required_resources?.join(
+                            ", ",
+                          ) || "None specified"}
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </article>
         ) : (
           <div className="details-placeholder">
@@ -541,4 +687,3 @@ function Dashboard() {
   )
 }
 
-export default Dashboard

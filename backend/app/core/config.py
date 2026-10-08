@@ -12,6 +12,9 @@ class Settings(BaseSettings):
     LLM_FALLBACK_MODEL_NAME: str = "Qwen/Qwen2.5-0.5B-Instruct"
 
     HF_TOKEN: str = ""
+
+    GEMINI_API_KEY: str = ""
+    GEMINI_MODEL_NAME: str = "gemini-2.5-flash"
     HF_BASE_URL: str = "https://router.huggingface.co/v1"
     HF_PROVIDER: str = ""
     HF_PROVIDER_POLICY: str = "fastest"

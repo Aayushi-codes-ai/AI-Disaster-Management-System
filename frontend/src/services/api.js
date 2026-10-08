@@ -44,6 +44,11 @@ async function deleteIncident(incidentId) {
     method: "DELETE",
   })
 }
+async function analyzeIncident(incidentId) {
+  return apiRequest(`/api/incidents/${incidentId}/analyze`, {
+    method: "POST",
+  })
+}
 
 export {
   API_BASE_URL,
@@ -52,4 +57,5 @@ export {
   createIncident,
   updateIncident,
   deleteIncident,
+  analyzeIncident,
 }

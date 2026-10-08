@@ -1,5 +1,7 @@
+
 from app.agents.llm.huggingface import HuggingFaceLLMProvider
 from app.agents.llm.ollama import OllamaLLMProvider
+from app.agents.llm.gemini import GeminiLLMProvider
 from app.agents.llm.provider import LLMProvider, LLMProviderError
 from app.core.config import Settings, settings
 
@@ -29,7 +31,18 @@ def create_llm_provider(config: Settings = settings) -> LLMProvider:
             timeout_seconds=config.LLM_TIMEOUT_SECONDS,
         )
 
+    if provider == "gemini":
+        if not config.GEMINI_API_KEY.strip():
+            raise LLMProviderError(
+                "GEMINI_API_KEY is required when LLM_PROVIDER=gemini."
+            )
+        return GeminiLLMProvider(
+            model_name=config.GEMINI_MODEL_NAME,
+            api_key=config.GEMINI_API_KEY,
+            timeout_seconds=config.LLM_TIMEOUT_SECONDS,
+        )
+
     raise LLMProviderError(
         f"Unsupported LLM_PROVIDER={config.LLM_PROVIDER!r}. "
-        "Expected 'huggingface' or 'ollama'."
+        "Expected 'huggingface', 'ollama', or 'gemini'."
     )
