@@ -2,6 +2,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.routes.incidents import router as incident_router
+from app.api.routes.ai import router as ai_router
 from app.core.config import settings
 
 
@@ -26,3 +27,4 @@ async def health_check() -> dict[str, str]:
 
 
 app.include_router(incident_router)
+app.include_router(ai_router)

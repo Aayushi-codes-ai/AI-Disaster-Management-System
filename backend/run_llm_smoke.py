@@ -1,6 +1,8 @@
 from app.agents.coordinator import CoordinatorAgent
 from app.agents.rescue import RescueAgent
 from app.agents.medical import MedicalAgent
+from app.agents.route import RouteAgent
+from app.agents.weather import WeatherAgent
 from app.agents.llm.factory import create_llm_provider
 
 
@@ -28,3 +30,11 @@ print(RescueAgent(llm).run(incident).model_dump())
 
 print("\n=== MEDICAL ===")
 print(MedicalAgent(llm).run(incident).model_dump())
+
+print("\n=== ROUTE ===")
+print(RouteAgent(llm).run(incident).model_dump())
+
+print("\n=== WEATHER ===")
+print(WeatherAgent(llm).run(incident).model_dump())
+
+print("\n=== ALL AGENTS PASSED ===")

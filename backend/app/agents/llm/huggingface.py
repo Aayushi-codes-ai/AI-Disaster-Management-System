@@ -63,13 +63,8 @@ class HuggingFaceLLMProvider(LLMProvider):
         response_schema: type[BaseModel],
     ) -> BaseModel:
         response_format = {
-            "type": "json_schema",
-            "json_schema": {
-                "name": response_schema.__name__,
-                "schema": self.schema_to_json_schema(response_schema),
-                "strict": True,
-            },
-        }
+    "type": "json_object",
+}
 
         payload: dict[str, Any] = {
             "model": self.routed_model_name,
